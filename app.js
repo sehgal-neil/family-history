@@ -31,7 +31,7 @@ function draw(){
   const secs=data.people.map(x=>el('section',{class:'person',id:'p-'+x.id},el('h2',{tabIndex:-1},x.name),
     el('p',{class:'who'},[x.also,x.life].filter(Boolean).join('. ')),...x.bio.map(b=>el('p',{class:'bio'},b)),
     ...x.groups.map(g=>el('div',{class:'group'},el('h3',{},g.h),el('ul',{class:'items'},...g.items.map(i=>{
-      const href=i.f?'#/pdf/'+i.f:i.u, a=el('a',{class:'t',href},i.t); if(!i.f){a.target='_blank';a.rel='noopener noreferrer'}
+      const href=i.f?'#/pdf/'+i.f:i.u, a=el('a',{class:'t',href},i.t); if(i.f)a.dataset.pdf=i.f;else{a.target='_blank';a.rel='noopener noreferrer'}
       return el('li',{class:i.star?'star':''},el('time',{},when(i.d)),el('div',{},a,i.x?el('p',{},i.x):null,el('p',{class:'src'},i.s)))}))))));
   find.oninput=()=>{const w=find.value.toLowerCase().split(/\s+/).filter(Boolean);let n=0;
     for(const s of secs){const who=s.querySelector('h2').textContent.toLowerCase();let any=false;
@@ -47,7 +47,7 @@ function draw(){
 function clear(){run++;if(url)URL.revokeObjectURL(url);url=null;$('#pages').replaceChildren();document.querySelector('.zoom')?.remove()}
 async function route(){
   if(!data)return; const h=location.hash;
-  if(h.startsWith('#/pdf/')){const f=files[h.slice(6)];if(f)return read(h.slice(6),f)}
+  if(h.startsWith('#/pdf/')){const id=decodeURIComponent(h.slice(6)),f=files[id];if(f)return read(id,f)}
   const was=!$('#reader').hidden;clear();$('#reader').hidden=true;$('#book').hidden=false;
   if(h.startsWith('#/p/')){const s=document.getElementById('p-'+h.slice(4));if(s){s.scrollIntoView();s.querySelector('h2').focus({preventScroll:true})}}
   else if(was)scrollTo(0,spot);
@@ -84,9 +84,17 @@ async function paint(buf,me){
   const b=(t,l,k)=>{const x=el('button',{type:'button','aria-label':l},t);x.onclick=()=>step(k);return x};
   $('#reader').append(el('div',{class:'zoom'},b('−','Zoom out',1/1.6),b('+','Zoom in',1.6)));
 }
+// Where the browser has its own PDF viewer, point the links at real PDF addresses that sw.js unlocks. Otherwise the reader above is used.
+async function useBrowserViewer(){
+  if(!navigator.pdfViewerEnabled||!navigator.serviceWorker)return;
+  try{navigator.serviceWorker.onmessage=e=>{if(e.data==='key'&&key)e.ports[0]?.postMessage(key)};navigator.serviceWorker.startMessages();
+    await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});await navigator.serviceWorker.ready;
+    for(const a of document.querySelectorAll('a[data-pdf]')){a.href='pdf/'+encodeURIComponent(a.dataset.pdf)+'.pdf';a.target='_blank';a.rel='noopener'}
+  }catch(e){console.warn('Using the built in reader',e)}
+}
 async function enter(k){
   data=JSON.parse(dec.decode(await open('list.bin',k)));key=k;files=data.files;
-  draw();$('#gate').hidden=true;$('#book').hidden=false;route();
+  draw();$('#gate').hidden=true;$('#book').hidden=false;route();useBrowserViewer();
 }
 addEventListener('hashchange',()=>{history.replaceState({in:1},'');route()});
 $('#show').onchange=e=>$('#pw').type=e.target.checked?'text':'password';
