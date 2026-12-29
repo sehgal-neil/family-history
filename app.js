@@ -40,7 +40,6 @@ function draw(){
     count.textContent=w.length?(n===1?'1 item':n+' items'):''};
   const lock=el('button',{type:'button'},'Lock this device');lock.onclick=async()=>{await store('del');location.replace(location.pathname)};
   $('#book').replaceChildren(el('header',{},el('h1',{},data.title),el('p',{class:'intro'},data.intro)),tree,
-    el('section',{class:'ask'},el('h2',{},'Can you help with these?'),el('ul',{},...data.questions.map(q=>el('li',{},q)))),
     el('div',{class:'bar'},find,count),...secs,
     el('footer',{},el('p',{},'Please keep this site and its password within the family.'),lock));
   document.title=data.title;
