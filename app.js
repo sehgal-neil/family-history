@@ -84,17 +84,22 @@ async function paint(buf,me){
   const b=(t,l,k)=>{const x=el('button',{type:'button','aria-label':l},t);x.onclick=()=>step(k);return x};
   $('#reader').append(el('div',{class:'zoom'},b('−','Zoom out',1/1.6),b('+','Zoom in',1.6)));
 }
-// Where the browser has its own PDF viewer, point the links at real PDF addresses that sw.js unlocks. Otherwise the reader above is used.
-async function useBrowserViewer(){
-  if(!navigator.pdfViewerEnabled||!navigator.serviceWorker)return;
-  try{navigator.serviceWorker.onmessage=e=>{if(e.data==='key'&&key)e.ports[0]?.postMessage(key)};navigator.serviceWorker.startMessages();
-    await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});await navigator.serviceWorker.ready;
-    for(const a of document.querySelectorAll('a[data-pdf]')){a.href='pdf/'+encodeURIComponent(a.dataset.pdf)+'.pdf';a.target='_blank';a.rel='noopener'}
-  }catch(e){console.warn('Using the built in reader',e)}
+// Opens a PDF in the browser's own viewer: a new tab opens at once, the file is unlocked here, then handed to that tab.
+// No web address for the unlocked file exists, so extensions and private windows do not get in the way.
+async function popOut(id,tab){
+  try{tab.document.title='Opening…';tab.document.body.textContent='Opening the page…'}catch{}
+  try{const buf=await open(files[id].bin);
+    if(!tab.closed)tab.location.replace(URL.createObjectURL(new File([buf],files[id].name,{type:'application/pdf'})));
+  }catch(e){console.error(e);tab.close();location.hash='#/pdf/'+id}
 }
+document.addEventListener('click',e=>{const a=e.target.closest?.('a[data-pdf]');
+  if(!a||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||!navigator.pdfViewerEnabled)return;
+  const tab=window.open('','_blank');if(!tab)return;e.preventDefault();popOut(a.dataset.pdf,tab)});
+// Earlier versions used a service worker. Remove it where it was installed.
+navigator.serviceWorker?.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});
 async function enter(k){
   data=JSON.parse(dec.decode(await open('list.bin',k)));key=k;files=data.files;
-  draw();$('#gate').hidden=true;$('#book').hidden=false;route();useBrowserViewer();
+  draw();$('#gate').hidden=true;$('#book').hidden=false;route();
 }
 addEventListener('hashchange',()=>{history.replaceState({in:1},'');route()});
 $('#show').onchange=e=>$('#pw').type=e.target.checked?'text':'password';
