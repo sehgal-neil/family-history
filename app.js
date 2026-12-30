@@ -26,13 +26,19 @@ const when=d=>{const p=d.split('-');return p.length===3?`${+p[2]} ${M[p[1]-1]} $
 function draw(){
   const p=id=>data.people.find(x=>x.id===id), link=(id,small)=>el('span',{},el('a',{href:'#/p/'+id},p(id).name),small?el('small',{},small):null);
   const branch=b=>el('ul',{},el('li',{},...b.top.flatMap((id,n)=>n?[' and ',link(id)]:[link(id)]),el('ul',{},...b.kids.map(([id,small])=>el('li',{},link(id,small))))));
-  const tree=el('nav',{class:'tree','aria-label':'Family tree'},el('h2',{},'The family'),el('div',{class:'lines'},...data.tree.map(branch)));
+  const tree=el('nav',{class:'tree','aria-label':'Family tree'},el('h2',{},'The family'),el('div',{class:'lines'},...data.tree.map(branch)),
+    data.timeline?el('p',{class:'jump'},el('a',{href:'#/p/timeline'},'See the family timeline')):null);
   const find=el('input',{id:'find',type:'search',placeholder:'Search the list, for example: math','aria-label':'Search the list'}), count=el('p',{id:'count',role:'status'});
   const secs=data.people.map(x=>el('section',{class:'person',id:'p-'+x.id},el('h2',{tabIndex:-1},x.name),
     el('p',{class:'who'},[x.also,x.life].filter(Boolean).join('. ')),...x.bio.map(b=>el('p',{class:'bio'},b)),
     ...x.groups.map(g=>el('div',{class:'group'},el('h3',{},g.h),el('ul',{class:'items'},...g.items.map(i=>{
       const href=i.f?'#/pdf/'+i.f:i.u, a=el('a',{class:'t',href},i.t); if(i.f)a.dataset.pdf=i.f;else{a.target='_blank';a.rel='noopener noreferrer'}
       return el('li',{class:i.star?'star':''},el('time',{},when(i.d)),el('div',{},a,i.x?el('p',{},i.x):null,el('p',{class:'src'},i.s)))}))))));
+  // The timeline is built like a person's section, so the search covers it too.
+  if(data.timeline)secs.push(el('section',{class:'person',id:'p-timeline'},el('h2',{tabIndex:-1},'Timeline'),el('p',{class:'who'},data.timeline.note),
+    ...data.timeline.eras.map(e=>el('div',{class:'group'},el('h3',{},e.h),el('ul',{class:'items'},...e.items.map(i=>{
+      const t=i.p?el('a',{class:'t',href:'#/pdf/'+i.p},i.t):el('span',{class:'t'},i.t);if(i.p)t.dataset.pdf=i.p;
+      return el('li',{},el('time',{},i.d),el('div',{},t,i.x?el('p',{class:'src'},i.x):null))}))))));
   find.oninput=()=>{const w=find.value.toLowerCase().split(/\s+/).filter(Boolean);let n=0;
     for(const s of secs){const who=s.querySelector('h2').textContent.toLowerCase();let any=false;
       for(const g of s.querySelectorAll('.group')){let on=false;for(const li of g.querySelectorAll('li')){const t=who+' '+li.textContent.toLowerCase(),y=w.every(q=>t.includes(q));li.hidden=!y;if(y){on=true;n++}}g.hidden=!on;any||=on}
